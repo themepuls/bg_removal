@@ -1,6 +1,10 @@
 # Windows .exe + one-click installer (Inno Setup).
 # - workflow_dispatch: build only; artifacts under Actions → Artifacts.
 # - push tag v* (e.g. v1.0.1): same build + uploads assets to the GitHub Release for that tag (no manual download/upload).
+#
+# Optional production signing (reduces SmartScreen / Edge warnings; needs a commercial code-signing cert):
+#   Settings → Secrets and variables → Actions → Variables: ENABLE_WINDOWS_SIGNING = true
+#   Secrets: WINDOWS_PFX_BASE64 (base64 of .pfx), WINDOWS_PFX_PASSWORD
 name: Build Windows EXE and Installer
 
 on:
@@ -22,6 +26,22 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set version from git tag (or 1.0.0 for manual runs)
+        shell: pwsh
+        run: |
+          $ref = $env:GITHUB_REF
+          if ($ref -match '^refs/tags/v(.+)$') {
+            $v = $Matches[1]
+          } else {
+            $v = "1.0.0"
+          }
+          $nums = $v.Split('.')
+          while ($nums.Count -lt 4) { $nums += '0' }
+          $verInfo = ($nums[0..3] -join '.')
+          "APP_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "APP_VERSION_INFO=$verInfo" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "APP_VERSION=$v APP_VERSION_INFO=$verInfo"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -35,6 +55,25 @@ jobs:
 
       - name: Copy readme next to exe
         run: copy build\windows\INSTALL_WINDOWS.txt dist\INSTALL_WINDOWS.txt
+
+      # Optional: sign portable exe before packaging into the installer (needs ENABLE_WINDOWS_SIGNING + secrets).
+      - name: Sign portable exe (Authenticode)
+        if: vars.ENABLE_WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASS: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (-not $env:PFX_B64 -or -not $env:PFX_PASS) { throw "ENABLE_WINDOWS_SIGNING is true but WINDOWS_PFX_BASE64 or WINDOWS_PFX_PASSWORD is missing." }
+          $signtool = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found under Windows Kits 10. Install Windows SDK on the runner or use a self-hosted runner with signtool." }
+          [IO.File]::WriteAllBytes("$PWD\ci-sign.pfx", [Convert]::FromBase64String($env:PFX_B64))
+          try {
+            & $signtool.FullName sign /f "ci-sign.pfx" /p $env:PFX_PASS /tr http://timestamp.digicert.com /td sha256 /fd sha256 /d "Background Removal" "dist\BackgroundRemoval.exe"
+          } finally {
+            Remove-Item -LiteralPath "ci-sign.pfx" -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Install Inno Setup
         run: choco install innosetup -y
@@ -52,7 +91,27 @@ jobs:
           )
           $iscc = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
           if (-not $iscc) { throw "ISCC.exe not found after choco install innosetup. Tried: $($candidates -join '; ')" }
-          & $iscc 'build\windows\installer.iss'
+          $v = $env:APP_VERSION
+          $vi = $env:APP_VERSION_INFO
+          & $iscc "/DMyAppVersion=$v" "/DMyAppVersionInfo=$vi" 'build\windows\installer.iss'
+
+      - name: Sign installer (Authenticode)
+        if: vars.ENABLE_WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASS: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (-not $env:PFX_B64 -or -not $env:PFX_PASS) { throw "ENABLE_WINDOWS_SIGNING is true but WINDOWS_PFX_BASE64 or WINDOWS_PFX_PASSWORD is missing." }
+          $signtool = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found under Windows Kits 10." }
+          [IO.File]::WriteAllBytes("$PWD\ci-sign.pfx", [Convert]::FromBase64String($env:PFX_B64))
+          try {
+            & $signtool.FullName sign /f "ci-sign.pfx" /p $env:PFX_PASS /tr http://timestamp.digicert.com /td sha256 /fd sha256 /d "Background Removal Setup" "dist-installer\BackgroundRemoval-Setup.exe"
+          } finally {
+            Remove-Item -LiteralPath "ci-sign.pfx" -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Upload portable exe (folder)
         uses: actions/upload-artifact@v4

@@ -65,6 +65,8 @@ A window opens with the same UI as the browser. This confirms **pywebview + Flas
 
 The build runs on **Microsoft’s Windows servers** (free for public repos on GitHub). You do not need a Windows PC.
 
+**Production / fewer SmartScreen warnings:** unsigned `.exe` files are normal for open-source builds; Windows and Edge warn until the file builds reputation. For a **signed** build (shows your company name), buy a **standard Authenticode** certificate from a public CA, export a **`.pfx`**, add repo **Variables** `ENABLE_WINDOWS_SIGNING=true` and **Secrets** `WINDOWS_PFX_BASE64` (base64 of the pfx) and `WINDOWS_PFX_PASSWORD`. The workflow signs when that variable is set.
+
 ### Option B — Windows PC or VM
 
 ```cmd

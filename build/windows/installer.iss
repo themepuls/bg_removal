@@ -2,7 +2,9 @@
 ; Requires: dist\BackgroundRemoval.exe and dist\INSTALL_WINDOWS.txt
 
 #define MyAppName "Background Removal"
+; Default version for local builds. CI overrides via: ISCC /DMyAppVersion=... /DMyAppVersionInfo=...
 #define MyAppVersion "1.0.0"
+#define MyAppVersionInfo "1.0.0.0"
 #define MyAppPublisher "Background Removal"
 #define MyAppExeName "BackgroundRemoval.exe"
 
@@ -26,7 +28,7 @@ DisableProgramGroupPage=no
 UninstallDisplayIcon={app}\{#MyAppExeName}
 WizardImageFile=branding\wizard-large.bmp
 WizardSmallImageFile=branding\wizard-small.bmp
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion={#MyAppVersionInfo}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=Background removal (local AI)
 VersionInfoProductName={#MyAppName}
