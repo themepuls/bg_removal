@@ -31,16 +31,20 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y
 
+      # Avoid ${env:ProgramFiles(x86)} — breaks Join-Path in pwsh (parses as array).
       - name: Compile Setup wizard (BackgroundRemoval-Setup.exe)
         shell: pwsh
         run: |
+          $pf86 = [Environment]::GetFolderPath('ProgramFilesX86')
+          $pf64 = [Environment]::GetFolderPath('ProgramFiles')
           $candidates = @(
-            Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe",
-            Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"
+            (Join-Path $pf86 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $pf64 'Inno Setup 6\ISCC.exe'),
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           )
-          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $iscc) { throw "ISCC.exe not found after choco install innosetup" }
-          & $iscc "build\windows\installer.iss"
+          $iscc = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found after choco install innosetup. Tried: $($candidates -join '; ')" }
+          & $iscc 'build\windows\installer.iss'
 
       - name: Upload portable exe (folder)
         uses: actions/upload-artifact@v4
