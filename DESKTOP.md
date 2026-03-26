@@ -51,8 +51,15 @@ A window opens with the same UI as the browser. This confirms **pywebview + Flas
 ### Option A — GitHub Actions (best if you only have a Mac)
 
 1. Push this repo to **GitHub**.
-2. **Actions** → **“Build Windows EXE and Installer”** → **Run workflow**.
-3. Download artifacts:
+2. Start a build (pick one):
+   - **Actions** → **“Build Windows EXE and Installer”** → **Run workflow** — when it finishes, download **Artifacts** (installer + portable) if you want files only from CI.
+   - **Or** ship a version without downloading Artifacts: create a tag whose name starts with **`v`** and push it, for example:
+     ```bash
+     git tag v1.0.1
+     git push origin v1.0.1
+     ```
+     The same workflow runs and **attaches** **`BackgroundRemoval-Setup.exe`**, **`BackgroundRemoval.exe`**, and **`INSTALL_WINDOWS.txt`** to the **GitHub Release** for that tag. Share the **Releases** page link; users get the installers from **Assets**, not from you re-uploading zip files.
+3. If you used **Run workflow** only, download artifacts:
    - **`BackgroundRemoval-Installer`** → contains **`BackgroundRemoval-Setup.exe`** (give this to clients for a normal install).
    - **`BackgroundRemoval-portable-exe`** → folder with **`BackgroundRemoval.exe`** + **`INSTALL_WINDOWS.txt`** (portable).
 
