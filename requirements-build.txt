@@ -1,0 +1,2 @@
+# Build Windows .exe / macOS .app (PyInstaller) — dev only
+pyinstaller>=6.0

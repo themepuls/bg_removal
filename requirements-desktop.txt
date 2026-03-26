@@ -1,0 +1,2 @@
+# Optional: desktop window around the same web UI (run_desktop.py)
+pywebview>=5.0

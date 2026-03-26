@@ -1,0 +1,11 @@
+Background Removal — Windows build
+==================================
+
+1. Double-click BackgroundRemoval.exe
+2. If SmartScreen shows "Windows protected your PC":
+   - Click "More info" → "Run anyway" (only if you trust this software)
+3. First time you remove a background, the app may download the AI model (~200 MB) — internet required once
+4. If the window is blank, install "WebView2 Runtime" from Microsoft:
+   https://developer.microsoft.com/microsoft-edge/webview2/
+
+Support: see DESKTOP.md in the project source.
